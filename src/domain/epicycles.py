@@ -100,7 +100,7 @@ def reconstruct_contour(
     if sample_count < 3:
         raise ValueError("num_samples must be at least 3.")
 
-    coeffs = compute_fourier_coefficients(samples, max_harmonics=max_harmonics)
+    coeffs = compute_fourier_coefficients(points, max_harmonics=max_harmonics)
     reconstructed: list[tuple[float, float]] = []
     for step in range(sample_count):
         t = step / sample_count
