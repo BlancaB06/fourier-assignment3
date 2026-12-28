@@ -115,6 +115,31 @@ def convolve2d_fft(
     return [[spatial[r][c].real for c in range(out_w)] for r in range(out_h)]
 
 
+
+def benchmark_conv2d(
+    signal: Sequence[Sequence[float | int]],
+    kernel: Sequence[Sequence[float | int]],
+) -> dict[str, float]:
+    """Benchmark wall-clock runtime and max numerical discrepancy between naive and FFT."""
+    t0 = time.perf_counter()
+    naive = convolve2d_naive(signal, kernel)
+    naive_ms = (time.perf_counter() - t0) * 1000.0
+
+    t1 = time.perf_counter()
+    fast = convolve2d_fft(signal, kernel)
+    fft_ms = (time.perf_counter() - t1) * 1000.0
+
+    max_diff = max(
+        abs(naive[r][c] - fast[r][c])
+        for r in range(len(naive))
+        for c in range(len(naive[0]))
+    )
+    return {
+        "naive_ms": naive_ms,
+        "fft_ms": fft_ms,
+        "max_abs_diff": max_diff,
+    }
+
 def explain_conv2d_speedup(
     signal_shape: tuple[int, int],
     kernel_shape: tuple[int, int],
@@ -142,29 +167,4 @@ def explain_conv2d_speedup(
             "element-wise multiplication in frequency space, reducing transform cost to "
             "O(N*M*log(N*M)) where N=fft_h, M=fft_w."
         ),
-    }
-
-
-def benchmark_conv2d(
-    signal: Sequence[Sequence[float | int]],
-    kernel: Sequence[Sequence[float | int]],
-) -> dict[str, float]:
-    """Benchmark wall-clock runtime and max numerical discrepancy between naive and FFT."""
-    t0 = time.perf_counter()
-    naive = convolve2d_naive(signal, kernel)
-    naive_ms = (time.perf_counter() - t0) * 1000.0
-
-    t1 = time.perf_counter()
-    fast = convolve2d_fft(signal, kernel)
-    fft_ms = (time.perf_counter() - t1) * 1000.0
-
-    max_diff = max(
-        abs(naive[r][c] - fast[r][c])
-        for r in range(len(naive))
-        for c in range(len(naive[0]))
-    )
-    return {
-        "naive_ms": naive_ms,
-        "fft_ms": fft_ms,
-        "max_abs_diff": max_diff,
     }
