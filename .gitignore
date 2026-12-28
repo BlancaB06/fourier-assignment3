@@ -1,0 +1,23 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage artifacts (generează-le local sau în CI; păstrează doar ce ceri explicit)
+.coverage
+htmlcov/
+coverage.xml
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Large media / temp outputs
+*.tmp
