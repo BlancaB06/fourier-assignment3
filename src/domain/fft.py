@@ -69,6 +69,17 @@ def fft_cooley_tukey(signal: Sequence[complex | float | int]) -> list[complex]:
 
     return data
 
+def ifft_cooley_tukey(spectrum: Sequence[complex | float | int]) -> list[complex]:
+    """Compute the inverse radix-2 Cooley-Tukey FFT for a spectrum of length 2^k."""
+    n = len(spectrum)
+    if n == 0:
+        raise ValueError("spectrum must not be empty.")
+    if not is_power_of_two(n):
+        raise ValueError(f"IFFT length must be a power of two, got {n}.")
+
+    conjugated = [complex(x).conjugate() for x in spectrum]
+    transformed = fft_cooley_tukey(conjugated)
+    return [x.conjugate() / n for x in transformed]
 
 def fft_padded(signal: Sequence[complex | float | int]) -> tuple[list[complex], int]:
     """Zero-pad signal to the next power of two and return (spectrum, original_length)."""
