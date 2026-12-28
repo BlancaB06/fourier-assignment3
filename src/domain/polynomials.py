@@ -36,14 +36,13 @@ def multiply_polynomials_fft(
         raise ValueError("Polynomial coefficient sequences must not be empty.")
 
     result_len = len(poly_a) + len(poly_b) - 1
-    # BUG intenționat: lipsește padding-ul până la result_len (aliasing/trunchiere)
-    fft_size = next_power_of_two(max(len(poly_a), len(poly_b)))
+    fft_size = next_power_of_two(result_len)
 
-    padded_a = [complex(float(x), 0.0) for x in poly_a] + [0j] * max(0, fft_size - len(poly_a))
-    padded_b = [complex(float(x), 0.0) for x in poly_b] + [0j] * max(0, fft_size - len(poly_b))
+    padded_a = [complex(float(x), 0.0) for x in poly_a] + [0j] * (fft_size - len(poly_a))
+    padded_b = [complex(float(x), 0.0) for x in poly_b] + [0j] * (fft_size - len(poly_b))
 
-    spec_a = fft_cooley_tukey(padded_a[:fft_size])
-    spec_b = fft_cooley_tukey(padded_b[:fft_size])
+    spec_a = fft_cooley_tukey(padded_a)
+    spec_b = fft_cooley_tukey(padded_b)
     conv = ifft_cooley_tukey([sa * sb for sa, sb in zip(spec_a, spec_b)])
 
     coeffs: list[float] = []
