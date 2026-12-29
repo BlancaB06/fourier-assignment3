@@ -41,7 +41,7 @@ def save_grayscale_image(path: str | Path, matrix: Matrix2D) -> Path:
     resolved.parent.mkdir(parents=True, exist_ok=True)
 
     arr = np.clip(np.asarray(matrix, dtype=np.float64), 0.0, 255.0).astype(np.uint8)
-    Image.fromarray(arr, mode="L").save(resolved)
+    Image.fromarray(arr).save(resolved)
     return resolved
 
 
