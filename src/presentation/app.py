@@ -110,3 +110,46 @@ def _render_conv2d_tab() -> None:
             st.json({"speedup": res["speedup"], "benchmark": res["benchmark"]})
         except (ValidationError, ValueError) as exc:
             st.error(str(exc))
+
+def _render_epicycles_tab() -> None:
+    st.subheader("Epicicluri Fourier din Contur Alb-Negru")
+    uploaded = st.file_uploader("Încarcă o imagine cu contur negru pe fundal alb", type=["png", "jpg", "jpeg", "bmp"], key="epi_upload")
+    c1, c2, c3, c4 = st.columns(4)
+    threshold = c1.slider("Prag binarizare", 1, 254, 128)
+    max_points = c2.slider("Max puncte contur", 32, 1024, 256, step=32)
+    max_harmonics = c3.slider("Număr armonici", 1, 256, 32)
+    num_samples = c4.slider("Eșantioane reconstrucție", 32, 1024, 256, step=32)
+
+    if uploaded is not None:
+        temp_path = _save_upload_to_temp(uploaded, ".png")
+        try:
+            report = run_epicycles_from_image(
+                temp_path,
+                threshold=threshold,
+                max_points=max_points,
+                max_harmonics=max_harmonics,
+                num_samples=num_samples,
+            )
+            t_norm = st.slider("Poziție temporală t ∈ [0, 1]", 0.0, 1.0, 0.0, step=0.01)
+            chain, tip = sample_epicycle_chain(report.coefficients, t_norm)
+
+            rec_x = [p[0] for p in report.reconstructed]
+            rec_y = [p[1] for p in report.reconstructed]
+            orig_x = [p[0] for p in report.contour]
+            orig_y = [p[1] for p in report.contour]
+
+            st.write(
+                f"Puncte contur: **{len(report.contour)}** | "
+                f"Armonici active: **{len(report.coefficients)}** | "
+                f"Vârf curent: `({tip.real:.1f}, {tip.imag:.1f})`"
+            )
+            chart_data = {
+                "Orig X": orig_x[: len(rec_x)],
+                "Reconstruit X": rec_x,
+            }
+            st.line_chart(chart_data)
+            st.caption(f"Lanț epicicluri la t={t_norm:.2f}: {len(chain)} vectori complecși calculați.")
+            st.dataframe({"x_rec": rec_x[:20], "y_rec": rec_y[:20]})
+            st.write("Contur original (primele 5 coordonate):", list(zip(orig_x[:5], orig_y[:5])))
+        except (ValidationError, ValueError) as exc:
+            st.error(str(exc))
