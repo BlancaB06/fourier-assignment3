@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-
+from src.application.validators import ValidationError
 from src.application.validators import (
     validate_complex_sequence,
     validate_contour_points,
@@ -196,7 +196,9 @@ def run_image_compression(
     output_path: str | Path | None = None,
 ) -> ImageCompressionReport:
     """Load grayscale image, compress via 2D FFT, and optionally save output."""
-    ratio = validate_ratio(keep_ratio, min_value=0.001, max_value=1.0, name="keep_ratio")
+    ratio = validate_ratio(keep_ratio, name="keep_ratio")
+    if not (0.0 < ratio <= 1.0):
+        raise ValidationError(f"keep_ratio must be in (0, 1], got {ratio}.")
     size_limit = validate_positive_int(max_size, min_value=8, max_value=1024, name="max_size")
     matrix = load_grayscale_image(image_path, max_size=size_limit)
     result = compress_image_fft(matrix, keep_ratio=ratio)
@@ -234,7 +236,11 @@ def run_epicycles_from_image(
     )
 
     contour = extract_bw_contour(validated_path, threshold=thresh, max_points=pts_limit)
-    validated_contour = validate_contour_points(contour, min_points=3, name="contour")
+    validated_contour = validate_contour_points(contour)
+
+    if len(validated_contour) < 3:
+        raise ValidationError("Contour must contain at least 3 points.")
+
     coeffs = compute_fourier_coefficients(validated_contour, max_harmonics=harmonics)
     reconstructed = reconstruct_contour(
         validated_contour,
@@ -246,8 +252,6 @@ def run_epicycles_from_image(
         coefficients=coeffs,
         reconstructed=reconstructed,
     )
-
-
 def sample_epicycle_chain(
     coefficients: Sequence[FourierCoefficient],
     t_normalized: float,
