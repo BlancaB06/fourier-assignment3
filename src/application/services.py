@@ -47,6 +47,12 @@ from src.infrastructure.image_io import (
     save_grayscale_image,
 )
 
+from src.domain.epicycles import (
+    FourierCoefficient,
+    compute_fourier_coefficients,
+    evaluate_epicycles_at_time,
+    reconstruct_contour,
+)
 
 Matrix2D = list[list[float]]
 
@@ -65,6 +71,15 @@ class ImageCompressionReport:
     original: Matrix2D
     result: CompressionResult
     output_path: Path | None = None
+
+@dataclass(frozen=True)
+class EpicycleReport:
+    """Output bundle for Fourier epicycle contour reconstruction."""
+
+    contour: list[tuple[float, float]]
+    coefficients: list[FourierCoefficient]
+    reconstructed: list[tuple[float, float]]
+
 def run_fft_roundtrip(values: Sequence[complex | float | int]) -> dict[str, object]:
     """Validate sequence, run padded/radix-2 FFT and IFFT, and return summary."""
     validated = validate_complex_sequence(values, min_length=1, name="signal")
@@ -195,4 +210,47 @@ def run_image_compression(
         result=result,
         output_path=saved_path,
     )
-    
+def run_epicycles_from_image(
+    image_path: str | Path,
+    *,
+    threshold: int = 128,
+    max_points: int = 256,
+    max_harmonics: int = 32,
+    num_samples: int = 256,
+) -> EpicycleReport:
+    """Extract BW contour from image and compute Fourier epicycle reconstruction."""
+    validated_path = validate_existing_file(
+        image_path,
+        allowed_extensions={".png", ".jpg", ".jpeg", ".bmp"},
+        name="image_path",
+    )
+    thresh = validate_positive_int(threshold, min_value=1, max_value=254, name="threshold")
+    pts_limit = validate_positive_int(max_points, min_value=3, max_value=4096, name="max_points")
+    harmonics = validate_positive_int(
+        max_harmonics, min_value=1, max_value=4096, name="max_harmonics"
+    )
+    samples_count = validate_positive_int(
+        num_samples, min_value=3, max_value=4096, name="num_samples"
+    )
+
+    contour = extract_bw_contour(validated_path, threshold=thresh, max_points=pts_limit)
+    validated_contour = validate_contour_points(contour, min_points=3, name="contour")
+    coeffs = compute_fourier_coefficients(validated_contour, max_harmonics=harmonics)
+    reconstructed = reconstruct_contour(
+        validated_contour,
+        num_samples=samples_count,
+        max_harmonics=harmonics,
+    )
+    return EpicycleReport(
+        contour=validated_contour,
+        coefficients=coeffs,
+        reconstructed=reconstructed,
+    )
+
+
+def sample_epicycle_chain(
+    coefficients: Sequence[FourierCoefficient],
+    t_normalized: float,
+) -> tuple[list[complex], complex]:
+    """Expose single-frame epicycle chain evaluation for UI animations."""
+    return evaluate_epicycles_at_time(coefficients, t_normalized)
