@@ -42,3 +42,4 @@ def test_compress_image_rejects_invalid_inputs() -> None:
         compress_image_fft([[1, 2], [3, 4]], keep_ratio=1.5)
     with pytest.raises(ValueError):
         compress_image_fft([], keep_ratio=0.5)
+

@@ -54,3 +54,15 @@ def test_fft_padded_preserves_length_info() -> None:
     spectrum, orig_len = fft_padded([1, 2, 3, 4, 5])
     assert orig_len == 5
     assert len(spectrum) == 8
+
+def test_fft_edge_error_branches() -> None:
+    with pytest.raises(ValueError):
+        next_power_of_two(0)
+    with pytest.raises(ValueError):
+        next_power_of_two(True)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        dft_naive([])
+    with pytest.raises(ValueError):
+        ifft_cooley_tukey([])
+    with pytest.raises(ValueError):
+        fft_padded([])
