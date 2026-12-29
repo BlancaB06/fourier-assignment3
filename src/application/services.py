@@ -34,11 +34,23 @@ from src.domain.polynomials import (
     multiply_polynomials_fft,
     multiply_polynomials_naive,
 )
+from src.domain.audio_processing import (
+    separate_sources_cocktail_party,
+    spectral_denoise,
+)
+from src.infrastructure.audio_io import AudioData, load_wav_mono, save_wav_mono
 
 
 Matrix2D = list[list[float]]
 
+@dataclass(frozen=True)
+class AudioDenoiseReport:
+    """Output bundle for WAV spectral denoising."""
 
+    sample_rate: int
+    original_samples: list[float]
+    cleaned_samples: list[float]
+    output_path: Path | None = None
 
 def run_fft_roundtrip(values: Sequence[complex | float | int]) -> dict[str, object]:
     """Validate sequence, run padded/radix-2 FFT and IFFT, and return summary."""
@@ -87,3 +99,63 @@ def run_convolution2d(
     }
 
 
+def run_audio_denoise(
+    wav_path: str | Path,
+    *,
+    frame_size: int = 256,
+    hop_size: int = 128,
+    noise_frames: int = 4,
+    reduction_factor: float = 1.5,
+    output_path: str | Path | None = None,
+) -> AudioDenoiseReport:
+    """Load mono WAV, apply STFT spectral denoising, and optionally export WAV."""
+    audio: AudioData = load_wav_mono(wav_path)
+    validated_samples = validate_finite_numbers(audio.samples, min_length=1, name="audio_samples")
+    cleaned = spectral_denoise(
+        validated_samples,
+        frame_size=frame_size,
+        hop_size=hop_size,
+        noise_frames=noise_frames,
+        reduction_factor=reduction_factor,
+    )
+
+    saved_path: Path | None = None
+    if output_path is not None:
+        saved_path = save_wav_mono(output_path, cleaned, audio.sample_rate)
+
+    return AudioDenoiseReport(
+        sample_rate=audio.sample_rate,
+        original_samples=validated_samples,
+        cleaned_samples=cleaned,
+        output_path=saved_path,
+    )
+def run_cocktail_party_separation(
+    wav_path: str | Path,
+    *,
+    num_sources: int = 2,
+    frame_size: int = 256,
+    hop_size: int = 128,
+    output_dir: str | Path | None = None,
+) -> list[Path] | list[list[float]]:
+    """Separate a WAV mixture into exploratory FFT-masked sources."""
+    sources_count = validate_positive_int(
+        num_sources, min_value=2, max_value=8, name="num_sources"
+    )
+    audio = load_wav_mono(wav_path)
+    validated_samples = validate_finite_numbers(audio.samples, min_length=1, name="audio_samples")
+    separated = separate_sources_cocktail_party(
+        validated_samples,
+        num_sources=sources_count,
+        frame_size=frame_size,
+        hop_size=hop_size,
+    )
+
+    if output_dir is None:
+        return separated
+
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths: list[Path] = []
+    for idx, src_samples in enumerate(separated, start=1):
+        paths.append(save_wav_mono(out_dir / f"source_{idx}.wav", src_samples, audio.sample_rate))
+    return paths
