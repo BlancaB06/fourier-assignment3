@@ -153,3 +153,43 @@ def _render_epicycles_tab() -> None:
             st.write("Contur original (primele 5 coordonate):", list(zip(orig_x[:5], orig_y[:5])))
         except (ValidationError, ValueError) as exc:
             st.error(str(exc))
+
+def _render_image_compression_tab() -> None:
+    st.subheader("Compresie Imagini prin FFT 2D")
+    uploaded = st.file_uploader("Încarcă imagine grayscale/RGB", type=["png", "jpg", "jpeg", "bmp"], key="comp_upload")
+    c1, c2 = st.columns(2)
+    keep_ratio = c1.slider("Proporție coeficienți păstrați", 0.01, 1.0, 0.2, step=0.01)
+    max_size = c2.select_slider("Dimensiune maximă latură", options=[64, 128, 256, 512], value=256)
+
+    if uploaded is not None:
+        temp_path = _save_upload_to_temp(uploaded, ".png")
+        out_path = temp_path.with_name(f"compressed_{temp_path.name}")
+        try:
+            report = run_image_compression(
+                temp_path,
+                keep_ratio=keep_ratio,
+                max_size=max_size,
+                output_path=out_path,
+            )
+            res = report.result
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Rata compresie", f"{res.compression_ratio:.2f}x")
+            m2.metric("MSE", f"{res.mse:.2f}")
+            m3.metric("PSNR (dB)", "∞" if np.isinf(res.psnr_db) else f"{res.psnr_db:.2f}")
+
+            ic1, ic2 = st.columns(2)
+            ic1.image(np.clip(np.asarray(report.original, dtype=np.uint8), 0, 255), caption="Original (grayscale)", clamp=True)
+            ic2.image(np.clip(np.asarray(res.reconstructed, dtype=np.uint8), 0, 255), caption="Reconstruit FFT", clamp=True)
+
+            if report.output_path and report.output_path.exists():
+                st.download_button(
+                    "Descarcă imaginea comprimată",
+                    data=report.output_path.read_bytes(),
+                    file_name=report.output_path.name,
+                    mime="image/png",
+                )
+        except (ValidationError, ValueError) as exc:
+            st.error(str(exc))
+
+
+
