@@ -145,5 +145,75 @@ def spectral_denoise(
         hop_size=hop_size,
         target_length=len(signal),
     )
+def separate_sources_cocktail_party(
+    mixture: Sequence[float | int],
+    *,
+    num_sources: int = 2,
+    frame_size: int = 256,
+    hop_size: int = 128,
+    iterations: int = 12,
+) -> list[list[float]]:
+    """Exploratory FFT-based source separation using frequency-bin k-means masking.
 
+    Note: Single-channel FFT masking only separates sources that occupy distinct
+    spectral regions; overlapping harmonics remain a fundamental limitation.
+    """
+    if num_sources < 2:
+        raise ValueError("num_sources must be >= 2.")
+    if iterations < 1:
+        raise ValueError("iterations must be >= 1.")
+
+    signal = _validate_samples(mixture)
+    frames = stft_fft(signal, frame_size=frame_size, hop_size=hop_size)
+    half_bins = frame_size // 2 + 1
+
+    # Feature per frequency bin
+    bin_energies = [
+        math.log1p(sum(abs(frame[k]) for frame in frames) / len(frames))
+        for k in range(half_bins)
+    ]
+
+    # Initialize centroids evenly across energy range
+    min_e, max_e = min(bin_energies), max(bin_energies)
+    if max_e - min_e < 1e-9:
+        centroids = [min_e + i * 1e-3 for i in range(num_sources)]
+    else:
+        centroids = [
+            min_e + (max_e - min_e) * i / (num_sources - 1)
+            for i in range(num_sources)
+        ]
+
+    assignments = [0] * half_bins
+    for _ in range(iterations):
+        for k, energy in enumerate(bin_energies):
+            best_s = min(range(num_sources), key=lambda s: abs(energy - centroids[s]))
+            assignments[k] = best_s
+
+        for s in range(num_sources):
+            members = [bin_energies[k] for k in range(half_bins) if assignments[k] == s]
+            if members:
+                centroids[s] = sum(members) / len(members)
+
+    # Build symmetric masks for real-valued IFFT reconstruction
+    source_signals: list[list[float]] = []
+    for s in range(num_sources):
+        masked_frames: list[list[complex]] = []
+        for frame in frames:
+            masked = [0j] * frame_size
+            for k in range(half_bins):
+                if assignments[k] == s:
+                    masked[k] = frame[k]
+                    mirror = (frame_size - k) % frame_size
+                    masked[mirror] = frame[mirror]
+            masked_frames.append(masked)
+        source_signals.append(
+            istft_fft(
+                masked_frames,
+                frame_size=frame_size,
+                hop_size=hop_size,
+                target_length=len(signal),
+            )
+        )
+
+    return source_signals
 
