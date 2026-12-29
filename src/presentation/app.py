@@ -191,5 +191,62 @@ def _render_image_compression_tab() -> None:
         except (ValidationError, ValueError) as exc:
             st.error(str(exc))
 
+def _render_audio_tab() -> None:
+    st.subheader("Procesare Audio (Denoising Spectral & Cocktail Party)")
+    st.info(
+        "Separarea pe surse (Cocktail Party) din acest modul este orientativă, pe un singur canal via măști STFT. "
+        "Sursele suprapuse pe aceleași frecvențe nu se separă complet fără mai multe microfoane / ICA / NMF."
+    )
+    uploaded = st.file_uploader("Încarcă fișier WAV (PCM)", type=["wav"], key="audio_upload")
+    c1, c2, c3, c4 = st.columns(4)
+    frame_size = c1.select_slider("Frame size", options=[128, 256, 512, 1024], value=256)
+    hop_size = c2.select_slider("Hop size", options=[64, 128, 256, 512], value=128)
+    noise_frames = c3.slider("Cadre profil zgomot", 1, 16, 4)
+    reduction_factor = c4.slider("Factor atenuare", 0.0, 4.0, 1.5, step=0.1)
 
+    if uploaded is not None:
+        temp_path = _save_upload_to_temp(uploaded, ".wav")
+        mode = st.radio("Operație", ["Denoising spectral", "Cocktail Party (separare orientativă)"], horizontal=True)
+        if st.button("Procesează audio", key="btn_audio"):
+            try:
+                if mode == "Denoising spectral":
+                    out_wav = temp_path.with_name(f"denoised_{temp_path.name}")
+                    report = run_audio_denoise(
+                        temp_path,
+                        frame_size=frame_size,
+                        hop_size=hop_size,
+                        noise_frames=noise_frames,
+                        reduction_factor=reduction_factor,
+                        output_path=out_wav,
+                    )
+                    st.audio(temp_path.read_bytes(), format="audio/wav")
+                    if report.output_path and report.output_path.exists():
+                        cleaned_bytes = report.output_path.read_bytes()
+                        st.audio(cleaned_bytes, format="audio/wav")
+                        st.download_button(
+                            "Descarcă WAV curățat",
+                            data=cleaned_bytes,
+                            file_name=report.output_path.name,
+                            mime="audio/wav",
+                        )
+                else:
+                    num_sources = st.slider("Număr surse", 2, 4, 2)
+                    out_dir = temp_path.parent / f"sources_{temp_path.stem}"
+                    paths = run_cocktail_party_separation(
+                        temp_path,
+                        num_sources=num_sources,
+                        frame_size=frame_size,
+                        hop_size=hop_size,
+                        output_dir=out_dir,
+                    )
+                    for p in paths:  # type: ignore[union-attr]
+                        st.audio(p.read_bytes(), format="audio/wav")
+                        st.download_button(
+                            f"Descarcă {p.name}",
+                            data=p.read_bytes(),
+                            file_name=p.name,
+                            mime="audio/wav",
+                        )
+            except (ValidationError, ValueError) as exc:
+                st.error(str(exc))
 
