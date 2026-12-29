@@ -60,3 +60,45 @@ def test_audio_processing_rejects_invalid_params() -> None:
         stft_fft([1.0, 2.0], frame_size=3, hop_size=1)
     with pytest.raises(ValueError):
         separate_sources_cocktail_party([1.0, 2.0], num_sources=1)
+
+def test_audio_processing_edge_cases_and_errors() -> None:
+    # stft_fft validation errors
+    with pytest.raises(ValueError):
+        stft_fft([float("nan"), 0.0], frame_size=4, hop_size=2)
+    with pytest.raises(ValueError):
+        stft_fft([True, 0.0], frame_size=4, hop_size=2)  # type: ignore[list-item]
+    with pytest.raises(ValueError):
+        stft_fft([0.1, 0.2], frame_size=4, hop_size=0)
+    with pytest.raises(ValueError):
+        stft_fft([0.1, 0.2], frame_size=4, hop_size=8)
+
+    # istft_fft validation & padding branches
+    with pytest.raises(ValueError):
+        istft_fft([], frame_size=4, hop_size=2)
+    with pytest.raises(ValueError):
+        istft_fft([[0j, 0j]], frame_size=4, hop_size=2)
+    with pytest.raises(ValueError):
+        istft_fft([[0j] * 4], frame_size=4, hop_size=2, target_length=0)
+
+    frames = stft_fft([0.1, 0.2, 0.3], frame_size=4, hop_size=2)
+    padded_out = istft_fft(frames, frame_size=4, hop_size=2, target_length=32)
+    assert len(padded_out) == 32
+
+    # spectral_denoise validation errors
+    with pytest.raises(ValueError):
+        spectral_denoise([0.1, 0.2, 0.3, 0.4], noise_frames=0)
+    with pytest.raises(ValueError):
+        spectral_denoise([0.1, 0.2, 0.3, 0.4], reduction_factor=-1.0)
+    with pytest.raises(ValueError):
+        spectral_denoise([0.1, 0.2, 0.3, 0.4], floor_gain=1.5)
+
+    # separate_sources_cocktail_party flat signal & invalid iterations
+    flat = [0.0] * 64
+    sources = separate_sources_cocktail_party(
+        flat, num_sources=2, frame_size=16, hop_size=8, iterations=2
+    )
+    assert len(sources) == 2
+    assert all(len(src) == 64 for src in sources)
+
+    with pytest.raises(ValueError):
+        separate_sources_cocktail_party([0.1, 0.2], num_sources=2, iterations=0)
