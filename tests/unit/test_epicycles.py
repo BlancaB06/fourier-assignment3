@@ -39,3 +39,16 @@ def test_epicycles_reject_invalid_inputs() -> None:
         evaluate_epicycles_at_time([], 0.5)
     with pytest.raises(ValueError):
         reconstruct_contour([(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)], num_samples=2)
+
+def test_epicycles_additional_branches() -> None:
+    triangle = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)]
+
+    with pytest.raises(ValueError):
+        compute_fourier_coefficients(triangle, max_harmonics=0)
+
+    coeffs = compute_fourier_coefficients(triangle, max_harmonics=3)
+    with pytest.raises(ValueError):
+        evaluate_epicycles_at_time(coeffs, float("nan"))
+
+    reconstructed = reconstruct_contour(triangle, num_samples=6, max_harmonics=2)
+    assert len(reconstructed) == 6
