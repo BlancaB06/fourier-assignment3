@@ -40,6 +40,13 @@ from src.domain.audio_processing import (
 )
 from src.infrastructure.audio_io import AudioData, load_wav_mono, save_wav_mono
 
+from src.domain.image_compression import CompressionResult, compress_image_fft
+from src.infrastructure.image_io import (
+    extract_bw_contour,
+    load_grayscale_image,
+    save_grayscale_image,
+)
+
 
 Matrix2D = list[list[float]]
 
@@ -51,7 +58,13 @@ class AudioDenoiseReport:
     original_samples: list[float]
     cleaned_samples: list[float]
     output_path: Path | None = None
+@dataclass(frozen=True)
+class ImageCompressionReport:
+    """Output bundle for FFT image compression."""
 
+    original: Matrix2D
+    result: CompressionResult
+    output_path: Path | None = None
 def run_fft_roundtrip(values: Sequence[complex | float | int]) -> dict[str, object]:
     """Validate sequence, run padded/radix-2 FFT and IFFT, and return summary."""
     validated = validate_complex_sequence(values, min_length=1, name="signal")
@@ -159,3 +172,27 @@ def run_cocktail_party_separation(
     for idx, src_samples in enumerate(separated, start=1):
         paths.append(save_wav_mono(out_dir / f"source_{idx}.wav", src_samples, audio.sample_rate))
     return paths
+
+def run_image_compression(
+    image_path: str | Path,
+    *,
+    keep_ratio: float = 0.2,
+    max_size: int = 256,
+    output_path: str | Path | None = None,
+) -> ImageCompressionReport:
+    """Load grayscale image, compress via 2D FFT, and optionally save output."""
+    ratio = validate_ratio(keep_ratio, min_value=0.001, max_value=1.0, name="keep_ratio")
+    size_limit = validate_positive_int(max_size, min_value=8, max_value=1024, name="max_size")
+    matrix = load_grayscale_image(image_path, max_size=size_limit)
+    result = compress_image_fft(matrix, keep_ratio=ratio)
+
+    saved_path: Path | None = None
+    if output_path is not None:
+        saved_path = save_grayscale_image(output_path, result.reconstructed)
+
+    return ImageCompressionReport(
+        original=matrix,
+        result=result,
+        output_path=saved_path,
+    )
+    
