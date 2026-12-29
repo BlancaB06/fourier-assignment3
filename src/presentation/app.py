@@ -250,3 +250,29 @@ def _render_audio_tab() -> None:
             except (ValidationError, ValueError) as exc:
                 st.error(str(exc))
 
+def main() -> None:
+    st.title("FFT Signal & Image Processing Studio")
+    st.caption("Arhitectură 3-tier: Domain (Cooley–Tukey de la zero) · Application (Services) · Infrastructure (I/O) · Presentation (Streamlit)")
+
+    tabs = st.tabs([
+        "FFT & Polinoame",
+        "Convoluție 2D",
+        "Epicicluri",
+        "Compresie Imagini",
+        "Audio",
+    ])
+
+    with tabs[0]:
+        _render_fft_and_polynomials_tab()
+    with tabs[1]:
+        _render_conv2d_tab()
+    with tabs[2]:
+        _render_epicycles_tab()
+    with tabs[3]:
+        _render_image_compression_tab()
+    with tabs[4]:
+        _render_audio_tab()
+
+
+if __name__ == "__main__":
+    main()
