@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import tempfile
-
+import matplotlib.pyplot as plt
 import numpy as np
 import streamlit as st
 from pathlib import Path
@@ -13,7 +13,7 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
-    
+
 from src.application.services import (
     run_audio_denoise,
     run_cocktail_party_separation,
@@ -149,12 +149,37 @@ def _render_epicycles_tab() -> None:
                 f"Armonici active: **{len(report.coefficients)}** | "
                 f"Vârf curent: `({tip.real:.1f}, {tip.imag:.1f})`"
             )
-            chart_data = {
-                "Orig X": orig_x[: len(rec_x)],
-                "Reconstruit X": rec_x,
-            }
-            st.line_chart(chart_data)
+            fig, ax = plt.subplots(figsize=(5.5, 5.5))
+            ax.plot(orig_x, orig_y, linestyle="--", linewidth=1.2, label="Contur original")
+            ax.plot(rec_x, rec_y, linewidth=1.8, label="Reconstrucție FFT")
+
+            # Desenează lanțul de epicicluri la t_norm
+            curr = 0j
+            for coeff in report.coefficients:
+                radius = abs(coeff.value)
+                circle = plt.Circle(
+                    (curr.real, curr.imag),
+                    radius,
+                    fill=False,
+                    alpha=0.25,
+                    linewidth=0.8,
+                )
+                ax.add_patch(circle)
+                nxt = curr + coeff.value * np.exp(1j * 2 * np.pi * coeff.freq * t_norm)
+                ax.plot([curr.real, nxt.real], [curr.imag, nxt.imag], linewidth=0.9, alpha=0.75)
+                curr = nxt
+
+            ax.scatter([tip.real], [tip.imag], s=35, zorder=5, label="Vârf (t)")
+            ax.set_aspect("equal", adjustable="datalim")
+            ax.invert_yaxis()
+            ax.set_xlabel("x")
+            ax.set_ylabel("y")
+            ax.legend(loc="best")
+            st.pyplot(fig)
+            plt.close(fig)
+
             st.caption(f"Lanț epicicluri la t={t_norm:.2f}: {len(chain)} vectori complecși calculați.")
+
             st.dataframe({"x_rec": rec_x[:20], "y_rec": rec_y[:20]})
             st.write("Contur original (primele 5 coordonate):", list(zip(orig_x[:5], orig_y[:5])))
         except (ValidationError, ValueError) as exc:
