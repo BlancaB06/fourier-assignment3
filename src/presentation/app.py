@@ -119,7 +119,11 @@ def _render_conv2d_tab() -> None:
 
 def _render_epicycles_tab() -> None:
     st.subheader("Epicicluri Fourier din Contur Alb-Negru")
-    uploaded = st.file_uploader("Încarcă o imagine cu contur negru pe fundal alb", type=["png", "jpg", "jpeg", "bmp"], key="epi_upload")
+    uploaded = st.file_uploader(
+        "Încarcă o imagine cu contur negru pe fundal alb",
+        type=["png", "jpg", "jpeg", "bmp"],
+        key="epi_upload",
+    )
     c1, c2, c3, c4 = st.columns(4)
     threshold = c1.slider("Prag binarizare", 1, 254, 128)
     max_points = c2.slider("Max puncte contur", 32, 1024, 256, step=32)
@@ -149,24 +153,31 @@ def _render_epicycles_tab() -> None:
                 f"Armonici active: **{len(report.coefficients)}** | "
                 f"Vârf curent: `({tip.real:.1f}, {tip.imag:.1f})`"
             )
+
             fig, ax = plt.subplots(figsize=(5.5, 5.5))
             ax.plot(orig_x, orig_y, linestyle="--", linewidth=1.2, label="Contur original")
             ax.plot(rec_x, rec_y, linewidth=1.8, label="Reconstrucție FFT")
 
-            # Desenează lanțul de epicicluri la t_norm
+            # Desenează lanțul de epicicluri la t_norm folosind câmpurile reale din FourierCoefficient
             curr = 0j
-            for coeff in report.coefficients:
-                radius = abs(coeff.value)
-                circle = plt.Circle(
-                    (curr.real, curr.imag),
-                    radius,
-                    fill=False,
-                    alpha=0.25,
-                    linewidth=0.8,
+            for item in report.coefficients:
+                radius = float(item.amplitude)
+                if radius > 0:
+                    circle = plt.Circle(
+                        (curr.real, curr.imag),
+                        radius,
+                        fill=False,
+                        alpha=0.25,
+                        linewidth=0.8,
+                    )
+                    ax.add_patch(circle)
+                nxt = curr + item.coeff * np.exp(1j * 2.0 * np.pi * item.freq * t_norm)
+                ax.plot(
+                    [curr.real, nxt.real],
+                    [curr.imag, nxt.imag],
+                    linewidth=0.9,
+                    alpha=0.75,
                 )
-                ax.add_patch(circle)
-                nxt = curr + coeff.value * np.exp(1j * 2 * np.pi * coeff.freq * t_norm)
-                ax.plot([curr.real, nxt.real], [curr.imag, nxt.imag], linewidth=0.9, alpha=0.75)
                 curr = nxt
 
             ax.scatter([tip.real], [tip.imag], s=35, zorder=5, label="Vârf (t)")
@@ -175,16 +186,18 @@ def _render_epicycles_tab() -> None:
             ax.set_xlabel("x")
             ax.set_ylabel("y")
             ax.legend(loc="best")
-            st.pyplot(fig)
+            st.pyplot(fig, clear_figure=True)
             plt.close(fig)
 
-            st.caption(f"Lanț epicicluri la t={t_norm:.2f}: {len(chain)} vectori complecși calculați.")
+            st.caption(
+                f"Lanț epicicluri la t={t_norm:.2f}: {len(chain)} vectori complecși calculați."
+            )
 
             st.dataframe({"x_rec": rec_x[:20], "y_rec": rec_y[:20]})
             st.write("Contur original (primele 5 coordonate):", list(zip(orig_x[:5], orig_y[:5])))
         except (ValidationError, ValueError) as exc:
             st.error(str(exc))
-
+            
 def _render_image_compression_tab() -> None:
     st.subheader("Compresie Imagini prin FFT 2D")
     uploaded = st.file_uploader("Încarcă imagine grayscale/RGB", type=["png", "jpg", "jpeg", "bmp"], key="comp_upload")
