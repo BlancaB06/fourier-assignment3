@@ -154,11 +154,10 @@ def _render_epicycles_tab() -> None:
                 f"Vârf curent: `({tip.real:.1f}, {tip.imag:.1f})`"
             )
 
-            fig, ax = plt.subplots(figsize=(5.5, 5.5))
-            ax.plot(orig_x, orig_y, linestyle="--", linewidth=1.2, label="Contur original")
-            ax.plot(rec_x, rec_y, linewidth=1.8, label="Reconstrucție FFT")
+            fig, ax = plt.subplots(figsize=(4.2, 4.2), dpi=110)
+            ax.plot(orig_x, orig_y, linestyle="--", linewidth=1.1, label="Contur original")
+            ax.plot(rec_x, rec_y, linewidth=1.6, label="Reconstrucție FFT")
 
-            # Desenează lanțul de epicicluri la t_norm folosind câmpurile reale din FourierCoefficient
             curr = 0j
             for item in report.coefficients:
                 radius = float(item.amplitude)
@@ -180,13 +179,18 @@ def _render_epicycles_tab() -> None:
                 )
                 curr = nxt
 
-            ax.scatter([tip.real], [tip.imag], s=35, zorder=5, label="Vârf (t)")
+            ax.scatter([tip.real], [tip.imag], s=30, zorder=5, label="Vârf (t)")
             ax.set_aspect("equal", adjustable="datalim")
             ax.invert_yaxis()
+            ax.margins(0.15)
             ax.set_xlabel("x")
             ax.set_ylabel("y")
-            ax.legend(loc="best")
-            st.pyplot(fig, clear_figure=True)
+            ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", frameon=True)
+            fig.tight_layout()
+
+            plot_col, _ = st.columns([2, 1])
+            with plot_col:
+                st.pyplot(fig, use_container_width=False)
             plt.close(fig)
 
             st.caption(
@@ -196,8 +200,7 @@ def _render_epicycles_tab() -> None:
             st.dataframe({"x_rec": rec_x[:20], "y_rec": rec_y[:20]})
             st.write("Contur original (primele 5 coordonate):", list(zip(orig_x[:5], orig_y[:5])))
         except (ValidationError, ValueError) as exc:
-            st.error(str(exc))
-            
+            st.error(str(exc))  
 def _render_image_compression_tab() -> None:
     st.subheader("Compresie Imagini prin FFT 2D")
     uploaded = st.file_uploader("Încarcă imagine grayscale/RGB", type=["png", "jpg", "jpeg", "bmp"], key="comp_upload")
